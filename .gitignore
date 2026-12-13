@@ -1,0 +1,24 @@
+# Dependencies
+node_modules/
+
+# Build output (adjust if using a different output directory in tsconfig.json)
+dist/
+*.tsbuildinfo
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# OS and Editor specific files
+.DS_Store
+.vscode/
+.idea/
+
+# Logs and Coverage
+*.log
+coverage/
+.nyc_output/   
+
+playwright-profile/
+user-data/

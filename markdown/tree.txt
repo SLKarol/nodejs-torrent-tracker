@@ -1,0 +1,28 @@
+.
+├── config/                        # JSON-конфиги 12+ трекеров, лимитов и предпочтений (позже заменятся на SQLite)
+├── src/
+│   ├── domain/                    # Доменные сущности, типы и контракты портов без внешних зависимостей
+│   │   ├── models.ts
+│   │   └── ports.ts
+│   ├── application/               # Оркестрация сценариев (use-cases), в будущем вызывается из Electron main
+│   │   └── run-full-cycle.ts
+│   ├── infrastructure/            # Адаптеры портов: Playwright-скрапер, Ollama-фильтр, хранилище состояния, HTML-отчёт
+│   │   └── .gitkeep
+│   ├── cli/                       # Входной адаптер командной строки и служебные CLI-утилиты
+│   │   └── print-tree.ts
+│   ├── config/                    # Загрузка и zod-валидация файлов из корневой папки config/
+│   │   └── .gitkeep
+│   ├── state/                     # Типы и работа со снимками прогресса после каждой страницы (шаг 5)
+│   │   └── .gitkeep
+│   ├── reports/                   # Сборка итогового HTML-отчёта с объяснениями модели
+│   │   └── .gitkeep
+│   ├── lib/                       # Существующие наработки (не трогаем, исключены из tsc до переноса)
+│   │   ├── browser.ts
+│   │   ├── fetchURL.ts
+│   │   ├── login.ts
+│   │   ├── scraper.ts
+│   │   ├── trackerTool.ts
+│   │   └── utils.ts
+│   └── index.ts                   # Тонкая CLI-точка входа: маршрутизирует argv в printTree или runFullCycle
+├── package.json
+└── tsconfig.json

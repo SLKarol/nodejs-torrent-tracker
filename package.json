@@ -1,0 +1,25 @@
+{
+  "name": "nodejs-torrent-tracker",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "start": "tsx src/index.ts",
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "siteAuth": "tsx src/lib/login.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.0",
+    "ts-node": "^10.9.2",
+    "tsx": "^4.23.16",
+    "typescript": "5.9"
+  },
+  "dependencies": {
+    "cheerio": "^1.2.0",
+    "node-html-markdown": "^2.0.0",
+    "node-html-parser": "^9.0.21",
+    "playwright": "^1.66.0",
+    "zod": "^4.6.7"
+  }
+}
