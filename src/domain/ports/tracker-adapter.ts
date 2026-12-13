@@ -1,5 +1,5 @@
 import type { ReleaseItem } from "../release.js";
-import type { TrackerConfig } from "../tracker-config.js";
+import type { TrackerConfig } from "../models.js";
 
 export type ScrapePageProgress = {
   page: number;

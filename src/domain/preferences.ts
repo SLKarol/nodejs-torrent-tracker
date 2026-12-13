@@ -12,5 +12,5 @@ export interface Preferences {
   /** NSFW-категории */
   nsfwCategories: string[];
   /** Модель для NSFW-контента (null — использовать модель трекера) */
-  nsfwModel: string | null;
+  nsfwModel?: string | null;
 }

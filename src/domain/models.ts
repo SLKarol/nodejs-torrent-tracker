@@ -24,7 +24,7 @@ export interface TrackerConfig {
   nsfw: boolean;
   authRequired: boolean;
   rateLimit: RateLimitConfig; // ← оставляем объект, не rateLimitMs
-  model: string | null; // обязателен при enabled: true — проверяет zod
+  model?: string | null; // обязателен при enabled: true — проверяет zod
   maxPagesSafety: number;
   selectors: TrackerSelectors;
 }

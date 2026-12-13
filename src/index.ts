@@ -1,5 +1,6 @@
 import { runFullCycle } from "./application/run-full-cycle.js";
 import { configCheck } from "./application/use-cases/config-check.js";
+import { scrape } from "./application/use-cases/scrape.js";
 import { printTree } from "./cli/print-tree.js";
 import { printPorts } from "./cli/print-ports.js";
 import {
@@ -27,6 +28,11 @@ async function main(): Promise<void> {
       loadTrackers: loadTrackersConfig,
       loadPreferences: loadPreferencesConfig,
     });
+    return;
+  }
+
+  if (command === "scrape") {
+    process.exitCode = await scrape(process.argv.slice(3));
     return;
   }
 
