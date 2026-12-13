@@ -1,5 +1,6 @@
 import { runFullCycle } from "./application/run-full-cycle.js";
 import { printTree } from "./cli/print-tree.js";
+import { printPorts } from "./cli/print-ports.js";
 
 // Тонкая CLI-точка входа без бизнес-логики
 async function main(): Promise<void> {
@@ -8,6 +9,11 @@ async function main(): Promise<void> {
   if (command === "tree") {
     printTree("src");
     process.exitCode = 0;
+    return;
+  }
+
+  if (command === "ports") {
+    printPorts();
     return;
   }
 
