@@ -1,6 +1,11 @@
 import { runFullCycle } from "./application/run-full-cycle.js";
+import { configCheck } from "./application/use-cases/config-check.js";
 import { printTree } from "./cli/print-tree.js";
 import { printPorts } from "./cli/print-ports.js";
+import {
+  loadPreferencesConfig,
+  loadTrackersConfig,
+} from "./infrastructure/config/load-config.js";
 
 // Тонкая CLI-точка входа без бизнес-логики
 async function main(): Promise<void> {
@@ -14,6 +19,14 @@ async function main(): Promise<void> {
 
   if (command === "ports") {
     printPorts();
+    return;
+  }
+
+  if (command === "config:check") {
+    process.exitCode = await configCheck(process.argv.slice(3), {
+      loadTrackers: loadTrackersConfig,
+      loadPreferences: loadPreferencesConfig,
+    });
     return;
   }
 

@@ -1,0 +1,314 @@
+[
+  {
+    "id": "nnmclub",
+    "name": "NNM-Club",
+    "baseUrl": "https://nnmclub.to",
+    "listUrl": "https://nnmclub.to",
+    "profileDir": "./playwright-profiles/nnmclub",
+    "enabled": true,
+    "nsfw": false,
+    "authRequired": false,
+    "rateLimit": {
+      "pageDelayMs": 5000,
+      "trackerDelayMs": 30000,
+      "coldStartDelayMs": 60000
+    },
+    "model": "gemma4:12b",
+    "maxPagesSafety": 50,
+    "selectors": {
+      "table": "table.forumline.tablesorter",
+      "titleLink": "a.genmed, a.topictitle",
+      "categoryLink": "a.gen",
+      "sizeColumn": 5,
+      "seedsColumn": 7,
+      "addedColumn": 9,
+      "nextPage": "table.forumline.tablesorter + table td:last-child span.nav"
+    }
+  },
+  {
+    "id": "rutracker",
+    "name": "RuTracker",
+    "baseUrl": "https://rutracker.org",
+    "listUrl": "https://rutracker.org",
+    "profileDir": "./playwright-profiles/rutracker",
+    "enabled": false,
+    "nsfw": false,
+    "authRequired": true,
+    "rateLimit": {
+      "pageDelayMs": 5000,
+      "trackerDelayMs": 30000,
+      "coldStartDelayMs": 60000
+    },
+    "model": "gemma4:12b",
+    "maxPagesSafety": 50,
+    "selectors": {
+      "table": "",
+      "titleLink": "",
+      "categoryLink": "",
+      "sizeColumn": 0,
+      "seedsColumn": 0,
+      "addedColumn": 0,
+      "nextPage": ""
+    }
+  },
+  {
+    "id": "rutor",
+    "name": "Rutor",
+    "baseUrl": "https://rutor.info",
+    "listUrl": "https://rutor.info",
+    "profileDir": "./playwright-profiles/rutor",
+    "enabled": false,
+    "nsfw": false,
+    "authRequired": false,
+    "rateLimit": {
+      "pageDelayMs": 5000,
+      "trackerDelayMs": 30000,
+      "coldStartDelayMs": 60000
+    },
+    "model": "gemma4:12b",
+    "maxPagesSafety": 50,
+    "selectors": {
+      "table": "",
+      "titleLink": "",
+      "categoryLink": "",
+      "sizeColumn": 0,
+      "seedsColumn": 0,
+      "addedColumn": 0,
+      "nextPage": ""
+    }
+  },
+  {
+    "id": "kinozal",
+    "name": "Kinozal",
+    "baseUrl": "https://kinozal.tv",
+    "listUrl": "https://kinozal.tv",
+    "profileDir": "./playwright-profiles/kinozal",
+    "enabled": false,
+    "nsfw": false,
+    "authRequired": true,
+    "rateLimit": {
+      "pageDelayMs": 5000,
+      "trackerDelayMs": 30000,
+      "coldStartDelayMs": 60000
+    },
+    "model": "gemma4:12b",
+    "maxPagesSafety": 50,
+    "selectors": {
+      "table": "",
+      "titleLink": "",
+      "categoryLink": "",
+      "sizeColumn": 0,
+      "seedsColumn": 0,
+      "addedColumn": 0,
+      "nextPage": ""
+    }
+  },
+  {
+    "id": "tapochek",
+    "name": "Tapochek",
+    "baseUrl": "https://tapochek.net",
+    "listUrl": "https://tapochek.net",
+    "profileDir": "./playwright-profiles/tapochek",
+    "enabled": false,
+    "nsfw": false,
+    "authRequired": true,
+    "rateLimit": {
+      "pageDelayMs": 5000,
+      "trackerDelayMs": 30000,
+      "coldStartDelayMs": 60000
+    },
+    "model": "gemma4:12b",
+    "maxPagesSafety": 50,
+    "selectors": {
+      "table": "",
+      "titleLink": "",
+      "categoryLink": "",
+      "sizeColumn": 0,
+      "seedsColumn": 0,
+      "addedColumn": 0,
+      "nextPage": ""
+    }
+  },
+  {
+    "id": "rustorka",
+    "name": "Rustorka",
+    "baseUrl": "https://rustorka.com",
+    "listUrl": "https://rustorka.com",
+    "profileDir": "./playwright-profiles/rustorka",
+    "enabled": false,
+    "nsfw": false,
+    "authRequired": false,
+    "rateLimit": {
+      "pageDelayMs": 5000,
+      "trackerDelayMs": 30000,
+      "coldStartDelayMs": 60000
+    },
+    "model": "gemma4:12b",
+    "maxPagesSafety": 50,
+    "selectors": {
+      "table": "",
+      "titleLink": "",
+      "categoryLink": "",
+      "sizeColumn": 0,
+      "seedsColumn": 0,
+      "addedColumn": 0,
+      "nextPage": ""
+    }
+  },
+  {
+    "id": "selezen",
+    "name": "Selezen",
+    "baseUrl": "https://selezen.club",
+    "listUrl": "https://selezen.club",
+    "profileDir": "./playwright-profiles/selezen",
+    "enabled": false,
+    "nsfw": false,
+    "authRequired": false,
+    "rateLimit": {
+      "pageDelayMs": 5000,
+      "trackerDelayMs": 30000,
+      "coldStartDelayMs": 60000
+    },
+    "model": "gemma4:12b",
+    "maxPagesSafety": 50,
+    "selectors": {
+      "table": "",
+      "titleLink": "",
+      "categoryLink": "",
+      "sizeColumn": 0,
+      "seedsColumn": 0,
+      "addedColumn": 0,
+      "nextPage": ""
+    }
+  },
+  {
+    "id": "pornolab",
+    "name": "PornoLab",
+    "baseUrl": "https://pornolab.net",
+    "listUrl": "https://pornolab.net",
+    "profileDir": "./playwright-profiles/pornolab",
+    "enabled": false,
+    "nsfw": true,
+    "authRequired": true,
+    "rateLimit": {
+      "pageDelayMs": 5000,
+      "trackerDelayMs": 30000,
+      "coldStartDelayMs": 60000
+    },
+    "model": "gemma4:12b",
+    "maxPagesSafety": 50,
+    "selectors": {
+      "table": "",
+      "titleLink": "",
+      "categoryLink": "",
+      "sizeColumn": 0,
+      "seedsColumn": 0,
+      "addedColumn": 0,
+      "nextPage": ""
+    }
+  },
+  {
+    "id": "xxxclub",
+    "name": "XXXClub",
+    "baseUrl": "https://xxxclub.to",
+    "listUrl": "https://xxxclub.to",
+    "profileDir": "./playwright-profiles/xxxclub",
+    "enabled": false,
+    "nsfw": true,
+    "authRequired": true,
+    "rateLimit": {
+      "pageDelayMs": 5000,
+      "trackerDelayMs": 30000,
+      "coldStartDelayMs": 60000
+    },
+    "model": "gemma4:12b",
+    "maxPagesSafety": 50,
+    "selectors": {
+      "table": "",
+      "titleLink": "",
+      "categoryLink": "",
+      "sizeColumn": 0,
+      "seedsColumn": 0,
+      "addedColumn": 0,
+      "nextPage": ""
+    }
+  },
+  {
+    "id": "sukebei",
+    "name": "Sukebei Nyaa",
+    "baseUrl": "https://nyaa.si",
+    "listUrl": "https://nyaa.si",
+    "profileDir": "./playwright-profiles/sukebei",
+    "enabled": false,
+    "nsfw": true,
+    "authRequired": false,
+    "rateLimit": {
+      "pageDelayMs": 5000,
+      "trackerDelayMs": 30000,
+      "coldStartDelayMs": 60000
+    },
+    "model": "gemma4:12b",
+    "maxPagesSafety": 50,
+    "selectors": {
+      "table": "",
+      "titleLink": "",
+      "categoryLink": "",
+      "sizeColumn": 0,
+      "seedsColumn": 0,
+      "addedColumn": 0,
+      "nextPage": ""
+    }
+  },
+  {
+    "id": "empornium",
+    "name": "Empornium",
+    "baseUrl": "https://empornium.is",
+    "listUrl": "https://empornium.is",
+    "profileDir": "./playwright-profiles/empornium",
+    "enabled": false,
+    "nsfw": true,
+    "authRequired": true,
+    "rateLimit": {
+      "pageDelayMs": 5000,
+      "trackerDelayMs": 30000,
+      "coldStartDelayMs": 60000
+    },
+    "model": "gemma4:12b",
+    "maxPagesSafety": 50,
+    "selectors": {
+      "table": "",
+      "titleLink": "",
+      "categoryLink": "",
+      "sizeColumn": 0,
+      "seedsColumn": 0,
+      "addedColumn": 0,
+      "nextPage": ""
+    }
+  },
+  {
+    "id": "happyfappy",
+    "name": "HappyFappy",
+    "baseUrl": "https://happyfappy.org",
+    "listUrl": "https://happyfappy.org",
+    "profileDir": "./playwright-profiles/happyfappy",
+    "enabled": false,
+    "nsfw": true,
+    "authRequired": false,
+    "rateLimit": {
+      "pageDelayMs": 5000,
+      "trackerDelayMs": 30000,
+      "coldStartDelayMs": 60000
+    },
+    "model": "gemma4:12b",
+    "maxPagesSafety": 50,
+    "selectors": {
+      "table": "",
+      "titleLink": "",
+      "categoryLink": "",
+      "sizeColumn": 0,
+      "seedsColumn": 0,
+      "addedColumn": 0,
+      "nextPage": ""
+    }
+  }
+]
