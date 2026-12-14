@@ -53,7 +53,12 @@ export const TrackerConfigSchema = z
     nsfw: z.boolean(),
     authRequired: z.boolean(),
     rateLimit: RateLimitConfigSchema,
-    model: z.string().trim().min(1, "expected non-empty model name").nullable(),
+    model: z
+      .string()
+      .trim()
+      .min(1, "expected non-empty model name")
+      .nullable()
+      .optional(),
     maxPagesSafety: z.number().int().min(1, "expected positive integer"),
     selectors: TrackerSelectorsSchema,
   })
@@ -62,9 +67,10 @@ export const TrackerConfigSchema = z
       return;
     }
 
-    if (tracker.model === null || tracker.model.trim().length === 0) {
+    // Учитываем как null, так и undefined, если поле model отсутствует в JSON
+    if (!tracker.model || tracker.model.trim().length === 0) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         path: ["model"],
         message: "expected non-empty model when enabled is true",
       });
@@ -80,7 +86,7 @@ export const TrackerConfigSchema = z
       const value = tracker.selectors[key];
       if (typeof value === "string" && value.trim().length === 0) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: "custom",
           path: ["selectors", key],
           message: "expected non-empty selector when enabled is true",
         });
@@ -89,7 +95,7 @@ export const TrackerConfigSchema = z
 
     if (tracker.selectors.sizeColumn < 1 || tracker.selectors.sizeColumn > 20) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         path: ["selectors", "sizeColumn"],
         message: "expected integer in range 1..20 when enabled is true",
       });
@@ -97,7 +103,7 @@ export const TrackerConfigSchema = z
 
     if (tracker.selectors.seedsColumn < 1) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         path: ["selectors", "seedsColumn"],
         message: "expected positive integer (>= 1) when enabled is true",
       });
@@ -105,7 +111,7 @@ export const TrackerConfigSchema = z
 
     if (tracker.selectors.addedColumn < 1) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         path: ["selectors", "addedColumn"],
         message: "expected positive integer (>= 1) when enabled is true",
       });
@@ -121,7 +127,7 @@ export const TrackersConfigSchema = z
       const firstIndex = seen.get(tracker.id);
       if (firstIndex !== undefined) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: "custom",
           path: [index, "id"],
           message: `duplicate tracker id "${tracker.id}" (already defined at index ${firstIndex})`,
         });
@@ -145,7 +151,8 @@ export const PreferencesSchema = z.object({
     .string()
     .trim()
     .min(1, "expected non-empty model name")
-    .nullable(),
+    .nullable()
+    .optional(),
 });
 
 type InferredTrackerConfig = z.infer<typeof TrackerConfigSchema>;
