@@ -7,39 +7,49 @@ interface ScrapeCliOptions {
   trackerId: string | null;
   days: number;
   headed: boolean;
-  pagesProvided: boolean;
+  maxPages: number | null;
 }
 
-function parseScrapeArgs(args: string[]): ScrapeCliOptions {
+function parseScrapeArgs(
+  args: string[],
+): { ok: true; options: ScrapeCliOptions } | { ok: false; error: string } {
   let trackerId: string | null = null;
   let days = 2;
   let headed = false;
-  let pagesProvided = false;
+  let maxPages: number | null = null;
 
   for (const arg of args) {
     if (arg.startsWith("--tracker=")) {
       trackerId = arg.slice("--tracker=".length).trim() || null;
     } else if (arg.startsWith("--days=")) {
       const parsed = Number.parseInt(arg.slice("--days=".length), 10);
-      if (!Number.isNaN(parsed) && parsed >= 0) {
-        days = parsed;
+      if (Number.isNaN(parsed) || parsed < 0) {
+        return { ok: false, error: "--days должно быть целым >= 0" };
       }
+      days = parsed;
     } else if (arg === "--headed") {
       headed = true;
-    } else if (arg === "--pages" || arg.startsWith("--pages=")) {
-      pagesProvided = true;
+    } else if (arg.startsWith("--pages=")) {
+      const parsed = Number.parseInt(arg.slice("--pages=".length), 10);
+      if (Number.isNaN(parsed) || parsed < 1) {
+        return { ok: false, error: "--pages должно быть целым >= 1" };
+      }
+      maxPages = parsed;
+    } else if (arg === "--pages") {
+      return { ok: false, error: "--pages требует значение: --pages=<N>" };
     }
   }
 
-  return { trackerId, days, headed, pagesProvided };
+  return { ok: true, options: { trackerId, days, headed, maxPages } };
 }
 
 export async function scrape(args: string[]): Promise<number> {
-  const options = parseScrapeArgs(args);
-
-  if (options.pagesProvided) {
-    console.warn("⚠️ --pages игнорируется (будет в шаге 4)");
+  const parsed = parseScrapeArgs(args);
+  if (parsed.ok === false) {
+    console.error(`❌ ${parsed.error}`);
+    return 1;
   }
+  const options = parsed.options;
 
   if (!options.trackerId) {
     console.error("❌ Укажите --tracker=<id>");
@@ -69,13 +79,19 @@ export async function scrape(args: string[]): Promise<number> {
     });
 
     const items: ReleaseItem[] = [];
-    for await (const release of adapter.scrape(tracker, since, () => {
-      // Итоговый заголовок печатаем один раз перед списком
-    })) {
+    for await (const release of adapter.scrape(
+      tracker,
+      since,
+      (progress) => {
+        console.log(
+          `📄 Page ${progress.page}: ${progress.found} releases (total: ${progress.total})`,
+        );
+      },
+      { maxPages: options.maxPages ?? undefined },
+    )) {
       items.push(release);
     }
 
-    console.log(`📄 Page 1: ${items.length} releases`);
     console.log("───────────────────────────────────────────────");
 
     items.forEach((item, index) => {

@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import type { z } from "zod";
-import type { TrackerConfig } from "../../domain/models.js";
+import type { TrackerConfig } from "../../domain/tracker-config.js";
 import type { Preferences } from "../../domain/preferences.js";
 import { PreferencesSchema, TrackersConfigSchema } from "./schemas.js";
 

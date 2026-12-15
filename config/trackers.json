@@ -20,7 +20,7 @@
       "titleLink": "a.genmed, a.topictitle",
       "categoryLink": "a.gen",
       "sizeColumn": 5,
-      "seedsColumn": 7,
+      "seedsColumn": 6,
       "addedColumn": 9,
       "nextPage": "table.forumline.tablesorter + table td:last-child span.nav"
     }

@@ -1,4 +1,4 @@
-import type { TrackerConfig } from "../../domain/models.js";
+import type { TrackerConfig } from "../../domain/tracker-config.js";
 import type { Preferences } from "../../domain/preferences.js";
 
 export interface ConfigCheckDeps {

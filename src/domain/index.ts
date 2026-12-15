@@ -1,5 +1,9 @@
 export type { ReleaseItem } from "./release.js";
-export type { TrackerConfig, TrackerSelectors } from "./tracker-config.js";
+export type {
+  RateLimitConfig,
+  TrackerConfig,
+  TrackerSelectors,
+} from "./tracker-config.js";
 export type { Preferences } from "./preferences.js";
 export type { FilterVerdict } from "./filter-verdict.js";
 export type {
@@ -10,6 +14,7 @@ export type {
 
 export type {
   ScrapePageProgress,
+  ScrapeOptions,
   TrackerAdapter,
 } from "./ports/tracker-adapter.js";
 export type { FilterService } from "./ports/filter-service.js";

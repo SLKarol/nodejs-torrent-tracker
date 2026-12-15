@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { Preferences } from "../../domain/preferences.js";
-import type { TrackerConfig } from "../../domain/models.js";
+import type { TrackerConfig } from "../../domain/tracker-config.js";
 
 // Проверка структурной эквивалентности типов на этапе компиляции без дублирования интерфейсов
 type Equals<A, B> =

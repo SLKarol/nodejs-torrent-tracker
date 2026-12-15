@@ -1,3 +1,12 @@
+export interface RateLimitConfig {
+  /** Задержка между страницами списка раздач (мс) */
+  pageDelayMs: number;
+  /** Задержка между трекерами (мс) */
+  trackerDelayMs: number;
+  /** Задержка холодного старта трекера (мс) */
+  coldStartDelayMs: number;
+}
+
 export interface TrackerSelectors {
   /** Таблица с раздачами */
   table: string;
@@ -5,13 +14,17 @@ export interface TrackerSelectors {
   titleLink: string;
   /** Ссылка на категорию */
   categoryLink: string;
-  /** Номер колонки размера */
+  /** Номер колонки размера (1-based) */
   sizeColumn: number;
-  /** Номер колонки сидов */
+  /** Номер колонки сидов (1-based) */
   seedsColumn: number;
-  /** Номер колонки даты добавления */
+  /** Номер колонки даты добавления (1-based) */
   addedColumn: number;
-  /** Селектор следующей страницы */
+  /**
+   * Контейнер пагинации.
+   * Семантика: не «прямая ссылка на следующую», а контейнер,
+   * внутри которого адаптер ищет next-ссылку (см. шаг 4).
+   */
   nextPage: string;
 }
 
@@ -38,10 +51,10 @@ export interface TrackerConfig {
   listUrl: string;
   /** Селекторы таблицы и колонок */
   selectors: TrackerSelectors;
-  /** Задержка между запросами (мс) */
-  rateLimitMs: number;
+  /** Настройки rate limit */
+  rateLimit: RateLimitConfig;
   /** Имя модели LLM для фильтрации */
-  model: string;
+  model?: string | null;
   /** Максимальное количество страниц для безопасности */
   maxPagesSafety: number;
 }

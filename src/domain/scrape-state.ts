@@ -1,5 +1,5 @@
 import { type FilterVerdict } from "./filter-verdict.js";
-import { type ReleaseItem } from "./models.js";
+import { type ReleaseItem } from "./release.js";
 
 export type TrackerRunStatus =
   | "pending"

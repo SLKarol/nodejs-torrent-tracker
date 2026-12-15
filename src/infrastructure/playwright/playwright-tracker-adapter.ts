@@ -2,10 +2,11 @@ import { createHash } from "node:crypto";
 import type { Page } from "playwright";
 import type {
   ReleaseItem,
+  ScrapeOptions,
   ScrapePageProgress,
   TrackerAdapter,
 } from "../../domain/index.js";
-import type { TrackerConfig } from "../../domain/models.js";
+import type { TrackerConfig } from "../../domain/tracker-config.js";
 import {
   openPersistentContext,
   type BrowserChannel,
@@ -35,11 +36,14 @@ interface RawRow {
   rawAdded: string;
 }
 
+interface RawPage {
+  rows: RawRow[];
+  nextHref: string | null;
+}
+
 function parseSeeds(text: string): number {
   const digits = text.replace(/[^\d]/g, "");
-  if (digits === "") {
-    return 0;
-  }
+  if (digits === "") return 0;
   const value = Number.parseInt(digits, 10);
   return Number.isNaN(value) ? 0 : value;
 }
@@ -58,6 +62,113 @@ async function hasLoginMarker(page: Page): Promise<boolean> {
   return (await loginLocator.count()) > 0;
 }
 
+async function waitForListReady(
+  page: Page,
+  config: TrackerConfig,
+): Promise<void> {
+  if (config.authRequired) {
+    if (await hasLoginMarker(page)) {
+      throw new AuthRequiredError(config.id);
+    }
+    try {
+      await page.waitForSelector(config.selectors.table, { timeout: 5_000 });
+    } catch {
+      throw new AuthRequiredError(config.id);
+    }
+  } else {
+    await page.waitForSelector(config.selectors.table, { timeout: 15_000 });
+  }
+}
+
+async function extractPage(
+  page: Page,
+  config: TrackerConfig,
+): Promise<RawPage> {
+  return page.evaluate(
+    ({ selectors }): RawPage => {
+      // Ссылка «След.»/«Вперёд»/«→» в контейнере пагинации
+      const nextRe = /^\s*(след|вперёд|next|›|»|→|>)/i;
+
+      const table = document.querySelector(selectors.table);
+      if (!table) {
+        return { rows: [], nextHref: null };
+      }
+
+      const rows = Array.from(table.querySelectorAll("tbody tr"));
+      const sizeIdx = selectors.sizeColumn - 1;
+      const seedsIdx = selectors.seedsColumn - 1;
+      const addedIdx = selectors.addedColumn - 1;
+
+      const extracted: RawRow[] = [];
+      for (const row of rows) {
+        const titleEl = row.querySelector<HTMLAnchorElement>(
+          selectors.titleLink,
+        );
+        if (!titleEl) continue;
+
+        const href = titleEl.getAttribute("href")?.trim() ?? "";
+        const title = titleEl.textContent?.replace(/\s+/g, " ").trim() ?? "";
+        if (!href || !title) continue;
+
+        const categoryEl = selectors.categoryLink
+          ? row.querySelector(selectors.categoryLink)
+          : null;
+        const category =
+          categoryEl?.textContent?.replace(/\s+/g, " ").trim() ?? "";
+
+        const cells = Array.from(row.querySelectorAll("td"));
+
+        // size: ячейка вида "<u>1425013680</u> 1.33 GB" → вытаскиваем "1.33 GB"
+        const sizeCell = sizeIdx >= 0 ? cells[sizeIdx] : undefined;
+        const sizeRaw =
+          sizeCell?.textContent?.replace(/\s+/g, " ").trim() ?? "";
+        const sizeMatch = sizeRaw.match(/(\d+(?:[.,]\d+)?\s*[KMGTP]?i?B)/i);
+        const size = sizeMatch
+          ? sizeMatch[1].replace(",", ".").trim()
+          : sizeRaw;
+
+        const seedsText =
+          seedsIdx >= 0
+            ? (cells[seedsIdx]?.textContent?.replace(/\s+/g, " ").trim() ?? "")
+            : "";
+
+        // added: primary — Unix-секунды из <u>, fallback — весь текст ячейки
+        const addedCell = addedIdx >= 0 ? cells[addedIdx] : undefined;
+        let rawAdded = "";
+        if (addedCell) {
+          const u = addedCell.querySelector("u");
+          const uText = u?.textContent?.trim() ?? "";
+          if (/^\d{9,11}$/.test(uText)) {
+            rawAdded = uText;
+          } else {
+            rawAdded = addedCell.textContent?.replace(/\s+/g, " ").trim() ?? "";
+          }
+        }
+
+        extracted.push({ title, href, category, size, seedsText, rawAdded });
+      }
+
+      // Пагинация: ищем в контейнере nextPage <a> с текстом «След.»
+      let nextHref: string | null = null;
+      if (selectors.nextPage) {
+        const container = document.querySelector(selectors.nextPage);
+        if (container) {
+          const links = Array.from(container.querySelectorAll("a"));
+          const nextLink = links.find((a) =>
+            nextRe.test((a.textContent ?? "").trim()),
+          );
+          if (nextLink) {
+            nextHref = nextLink.getAttribute("href")?.trim() || null;
+          }
+        }
+      }
+
+      return { rows: extracted, nextHref };
+    },
+    { selectors: config.selectors },
+  );
+}
+
 export class PlaywrightTrackerAdapter implements TrackerAdapter {
   private readonly headless: boolean;
   private readonly channel: BrowserChannel;
@@ -69,8 +180,9 @@ export class PlaywrightTrackerAdapter implements TrackerAdapter {
 
   async *scrape(
     config: TrackerConfig,
-    _sinceISO: string,
+    sinceISO: string,
     onProgress: (progress: ScrapePageProgress) => void,
+    options: ScrapeOptions = {},
   ): AsyncIterable<ReleaseItem> {
     const context = await openPersistentContext(
       config.profileDir,
@@ -80,112 +192,105 @@ export class PlaywrightTrackerAdapter implements TrackerAdapter {
 
     try {
       const page = context.pages()[0] ?? (await context.newPage());
-      await page.goto(config.listUrl, { waitUntil: "domcontentloaded" });
 
-      if (config.authRequired) {
-        if (await hasLoginMarker(page)) {
-          throw new AuthRequiredError(config.id);
-        }
-        try {
-          await page.waitForSelector(config.selectors.table, {
-            timeout: 5_000,
-          });
-        } catch {
-          throw new AuthRequiredError(config.id);
-        }
-      } else {
-        await page.waitForSelector(config.selectors.table, { timeout: 15_000 });
+      const sinceMs = Date.parse(sinceISO);
+      if (Number.isNaN(sinceMs)) {
+        throw new Error(`invalid sinceISO: ${sinceISO}`);
       }
 
-      const rawRows = await page.evaluate(
-        ({ selectors }): RawRow[] => {
-          const table = document.querySelector(selectors.table);
-          if (!table) {
-            return [];
-          }
+      // maxPages: жёсткий предел поверх maxPagesSafety
+      const safetyMax =
+        options.maxPages !== undefined
+          ? Math.min(options.maxPages, config.maxPagesSafety)
+          : config.maxPagesSafety;
 
-          const rows = Array.from(table.querySelectorAll("tbody tr"));
-          const sizeIdx = selectors.sizeColumn - 1;
-          const seedsIdx = selectors.seedsColumn - 1;
-          const addedIdx = selectors.addedColumn - 1;
+      let hitSafetyLimit = false;
+      let sawOlder = false;
+      let finalNextHref: string | null = null;
 
-          const extracted: RawRow[] = [];
-          for (const row of rows) {
-            const titleEl = row.querySelector<HTMLAnchorElement>(
-              selectors.titleLink,
+      let nextUrl: string | null = config.listUrl;
+      let pageNo = 0;
+      let total = 0;
+
+      while (nextUrl !== null) {
+        if (pageNo >= safetyMax) {
+          hitSafetyLimit = true;
+          break;
+        }
+
+        // Rate limit между страницами (первый goto — без паузы)
+        if (pageNo > 0) {
+          await page.waitForTimeout(config.rateLimit.pageDelayMs);
+        }
+
+        await page.goto(nextUrl, { waitUntil: "domcontentloaded" });
+        await waitForListReady(page, config);
+
+        pageNo += 1;
+
+        const { rows, nextHref } = await extractPage(page, config);
+        const pageUrl = page.url();
+        finalNextHref = nextHref;
+
+        if (rows.length === 0) {
+          if (pageNo === 1) {
+            onProgress({ page: 1, found: 0, total: 0 });
+            throw new Error(
+              `tracker ${config.id}: страница 1 пуста — проверьте селекторы`,
             );
-            if (!titleEl) {
-              continue;
-            }
-
-            const href = titleEl.getAttribute("href")?.trim() ?? "";
-            const title =
-              titleEl.textContent?.replace(/\s+/g, " ").trim() ?? "";
-            if (!href || !title) {
-              continue;
-            }
-
-            const categoryEl = selectors.categoryLink
-              ? row.querySelector(selectors.categoryLink)
-              : null;
-            const category =
-              categoryEl?.textContent?.replace(/\s+/g, " ").trim() ?? "";
-
-            const cells = Array.from(row.querySelectorAll("td"));
-            const size =
-              sizeIdx >= 0
-                ? (cells[sizeIdx]?.textContent?.replace(/\s+/g, " ").trim() ??
-                  "")
-                : "";
-            const seedsText =
-              seedsIdx >= 0
-                ? (cells[seedsIdx]?.textContent?.replace(/\s+/g, " ").trim() ??
-                  "")
-                : "";
-            const rawAdded =
-              addedIdx >= 0
-                ? (cells[addedIdx]?.textContent?.replace(/\s+/g, " ").trim() ??
-                  "")
-                : "";
-
-            extracted.push({
-              title,
-              href,
-              category,
-              size,
-              seedsText,
-              rawAdded,
-            });
           }
+          onProgress({ page: pageNo, found: 0, total });
+          console.warn(
+            `⚠️ ${config.id}: страница ${pageNo} пуста, останавливаем пагинацию`,
+          );
+          break;
+        }
 
-          return extracted;
-        },
-        { selectors: config.selectors },
-      );
+        const releases: ReleaseItem[] = rows.map((row) => {
+          // Резолвим относительно page.url() — чтобы /forum/ сохранился
+          const absoluteUrl = new URL(row.href, pageUrl).toString();
+          return {
+            id: buildReleaseId(config.id, absoluteUrl),
+            trackerId: config.id,
+            category: row.category,
+            title: row.title,
+            url: absoluteUrl,
+            size: row.size,
+            seeds: parseSeeds(row.seedsText),
+            addedAt: parseMoscowDate(row.rawAdded),
+            rawAdded: row.rawAdded,
+          };
+        });
 
-      const releases: ReleaseItem[] = rawRows.map((row) => {
-        const absoluteUrl = new URL(row.href, config.baseUrl).toString();
-        return {
-          id: buildReleaseId(config.id, absoluteUrl),
-          trackerId: config.id,
-          category: row.category,
-          title: row.title,
-          url: absoluteUrl,
-          size: row.size,
-          seeds: parseSeeds(row.seedsText),
-          addedAt: parseMoscowDate(row.rawAdded),
-          rawAdded: row.rawAdded,
-        };
-      });
+        // Стоп-правило: на этой странице встретилась раздача старше since?
+        for (const r of releases) {
+          if (Date.parse(r.addedAt) < sinceMs) {
+            sawOlder = true;
+            break;
+          }
+        }
 
-      onProgress({
-        page: 1,
-        found: releases.length,
-        total: releases.length,
-      });
+        total += releases.length;
+        onProgress({ page: pageNo, found: releases.length, total });
 
-      for (const release of releases) {
-        yield release;
+        for (const r of releases) {
+          yield r;
+        }
+
+        // Пограничная страница — все строки включили, дальше не идём
+        if (sawOlder) break;
+
+        nextUrl = nextHref ? new URL(nextHref, pageUrl).toString() : null;
+      }
+
+      if (hitSafetyLimit) {
+        console.warn(
+          `⚠️ ${config.id}: достигнут предел страниц (${safetyMax}), пагинация остановлена`,
+        );
+      } else if (!sawOlder && pageNo === 1 && total > 0 && !finalNextHref) {
+        console.warn(
+          `⚠️ ${config.id}: пагинация не найдена после страницы 1 — проверьте селектор nextPage`,
+        );
       }
     } finally {
       await context.close();
