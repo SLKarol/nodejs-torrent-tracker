@@ -1,102 +1,32 @@
-## File: src/application/use-cases/scrape.ts
-```typescript
-import type { ReleaseItem } from "../../domain/index.js";
-import { SystemClock } from "../../infrastructure/clock/system-clock.js";
-import { loadTrackersConfig } from "../../infrastructure/config/load-config.js";
-import { PlaywrightTrackerAdapter } from "../../infrastructure/playwright/playwright-tracker-adapter.js";
-
-interface ScrapeCliOptions {
-  trackerId: string | null;
-  days: number;
-  headed: boolean;
-  pagesProvided: boolean;
-}
-
-function parseScrapeArgs(args: string[]): ScrapeCliOptions {
-  let trackerId: string | null = null;
-  let days = 2;
-  let headed = false;
-  let pagesProvided = false;
-
-  for (const arg of args) {
-    if (arg.startsWith("--tracker=")) {
-      trackerId = arg.slice("--tracker=".length).trim() || null;
-    } else if (arg.startsWith("--days=")) {
-      const parsed = Number.parseInt(arg.slice("--days=".length), 10);
-      if (!Number.isNaN(parsed) && parsed >= 0) {
-        days = parsed;
-      }
-    } else if (arg === "--headed") {
-      headed = true;
-    } else if (arg === "--pages" || arg.startsWith("--pages=")) {
-      pagesProvided = true;
-    }
-  }
-
-  return { trackerId, days, headed, pagesProvided };
-}
-
-export async function scrape(args: string[]): Promise<number> {
-  const options = parseScrapeArgs(args);
-
-  if (options.pagesProvided) {
-    console.warn("⚠️ --pages игнорируется (будет в шаге 4)");
-  }
-
-  if (!options.trackerId) {
-    console.error("❌ Укажите --tracker=<id>");
-    return 1;
-  }
-
-  try {
-    const trackers = await loadTrackersConfig("config/trackers.json");
-    const tracker = trackers.find((item) => item.id === options.trackerId);
-
-    if (!tracker) {
-      console.error(`❌ Tracker '${options.trackerId}' not found`);
-      return 1;
-    }
-
-    if (!tracker.enabled) {
-      console.warn(
-        `⚠️ Tracker '${tracker.id}' disabled in config, but scrape runs anyway`,
-      );
-    }
-
-    const clock = new SystemClock();
-    const { since } = clock.dateContextMoscow(options.days);
-
-    const adapter = new PlaywrightTrackerAdapter({
-      headless: !options.headed,
-    });
-
-    const items: ReleaseItem[] = [];
-    for await (const release of adapter.scrape(tracker, since, () => {
-      // Итоговый заголовок печатаем один раз перед списком
-    })) {
-      items.push(release);
-    }
-
-    console.log(`📄 Page 1: ${items.length} releases`);
-    console.log("───────────────────────────────────────────────");
-
-    items.forEach((item, index) => {
-      const categoryLabel = item.category ? `[${item.category}] ` : "";
-      console.log(
-        `${index + 1}. ${categoryLabel}${item.title} | ${item.size} | 🌱 ${item.seeds} | ${item.addedAt}`,
-      );
-      console.log(`    ${item.url}`);
-    });
-
-    console.log(`✅ Собрано: ${items.length} раздач за ${options.days} дн.`);
-    return 0;
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    console.error(`❌ ${message}`);
-    return 1;
-  }
-}
+# Directory Structure
 ```
+config/
+  trackers.json
+src/
+  application/
+    use-cases/
+      scrape.ts
+  domain/
+    ports/
+      clock.ts
+      filter-service.ts
+      progress-reporter.ts
+      report-builder.ts
+      state-store.ts
+      tracker-adapter.ts
+    filter-verdict.ts
+    index.ts
+    preferences.ts
+    release.ts
+    scrape-state.ts
+    tracker-config.ts
+  infrastructure/
+    playwright/
+      playwright-tracker-adapter.ts
+  index.ts
+```
+
+# Files
 
 ## File: src/domain/ports/clock.ts
 ```typescript
@@ -189,57 +119,6 @@ export interface FilterVerdict {
 }
 ```
 
-## File: src/domain/index.ts
-```typescript
-export type { ReleaseItem } from "./release.js";
-export type { TrackerConfig, TrackerSelectors } from "./tracker-config.js";
-export type { Preferences } from "./preferences.js";
-export type { FilterVerdict } from "./filter-verdict.js";
-export type {
-  ScrapeState,
-  TrackerRunStatus,
-  TrackerScrapeState,
-} from "./scrape-state.js";
-
-export type {
-  ScrapePageProgress,
-  TrackerAdapter,
-} from "./ports/tracker-adapter.js";
-export type { FilterService } from "./ports/filter-service.js";
-export type { StateStore } from "./ports/state-store.js";
-export type { ReportBuilder } from "./ports/report-builder.js";
-export type {
-  ProgressReporter,
-  RunSummary,
-} from "./ports/progress-reporter.js";
-export type { Clock, MoscowDateContext } from "./ports/clock.js";
-```
-
-## File: src/domain/ports.ts
-```typescript
-import type { FilterDecision, ReleaseItem, TrackerConfig } from "./models.js";
-
-// Контракты портов, которые реализуют адаптеры в infrastructure/
-
-export interface TrackerScraperPort {
-  fetchRecentReleases(
-    tracker: TrackerConfig,
-    lookbackDays: number,
-  ): Promise<ReleaseItem[]>;
-}
-
-export interface ReleaseFilterPort {
-  filterBatch(
-    releases: ReleaseItem[],
-    minConfidence: number,
-  ): Promise<FilterDecision[]>;
-}
-
-export interface ReportWriterPort {
-  writeHtmlReport(decisions: FilterDecision[]): Promise<string>;
-}
-```
-
 ## File: src/domain/release.ts
 ```typescript
 /**
@@ -268,10 +147,177 @@ export interface ReleaseItem {
 }
 ```
 
+## File: src/application/use-cases/scrape.ts
+```typescript
+import type { ReleaseItem } from "../../domain/index.js";
+import { SystemClock } from "../../infrastructure/clock/system-clock.js";
+import { loadTrackersConfig } from "../../infrastructure/config/load-config.js";
+import { PlaywrightTrackerAdapter } from "../../infrastructure/playwright/playwright-tracker-adapter.js";
+
+interface ScrapeCliOptions {
+  trackerId: string | null;
+  days: number;
+  headed: boolean;
+  maxPages: number | null;
+}
+
+function parseScrapeArgs(
+  args: string[],
+): { ok: true; options: ScrapeCliOptions } | { ok: false; error: string } {
+  let trackerId: string | null = null;
+  let days = 2;
+  let headed = false;
+  let maxPages: number | null = null;
+
+  for (const arg of args) {
+    if (arg.startsWith("--tracker=")) {
+      trackerId = arg.slice("--tracker=".length).trim() || null;
+    } else if (arg.startsWith("--days=")) {
+      const parsed = Number.parseInt(arg.slice("--days=".length), 10);
+      if (Number.isNaN(parsed) || parsed < 0) {
+        return { ok: false, error: "--days должно быть целым >= 0" };
+      }
+      days = parsed;
+    } else if (arg === "--headed") {
+      headed = true;
+    } else if (arg.startsWith("--pages=")) {
+      const parsed = Number.parseInt(arg.slice("--pages=".length), 10);
+      if (Number.isNaN(parsed) || parsed < 1) {
+        return { ok: false, error: "--pages должно быть целым >= 1" };
+      }
+      maxPages = parsed;
+    } else if (arg === "--pages") {
+      return { ok: false, error: "--pages требует значение: --pages=<N>" };
+    }
+  }
+
+  return { ok: true, options: { trackerId, days, headed, maxPages } };
+}
+
+export async function scrape(args: string[]): Promise<number> {
+  const parsed = parseScrapeArgs(args);
+  if (parsed.ok === false) {
+    console.error(`❌ ${parsed.error}`);
+    return 1;
+  }
+  const options = parsed.options;
+
+  if (!options.trackerId) {
+    console.error("❌ Укажите --tracker=<id>");
+    return 1;
+  }
+
+  try {
+    const trackers = await loadTrackersConfig("config/trackers.json");
+    const tracker = trackers.find((item) => item.id === options.trackerId);
+
+    if (!tracker) {
+      console.error(`❌ Tracker '${options.trackerId}' not found`);
+      return 1;
+    }
+
+    if (!tracker.enabled) {
+      console.warn(
+        `⚠️ Tracker '${tracker.id}' disabled in config, but scrape runs anyway`,
+      );
+    }
+
+    const clock = new SystemClock();
+    const { since } = clock.dateContextMoscow(options.days);
+
+    const adapter = new PlaywrightTrackerAdapter({
+      headless: !options.headed,
+    });
+
+    const items: ReleaseItem[] = [];
+    for await (const release of adapter.scrape(
+      tracker,
+      since,
+      (progress) => {
+        console.log(
+          `📄 Page ${progress.page}: ${progress.found} releases (total: ${progress.total})`,
+        );
+      },
+      { maxPages: options.maxPages ?? undefined },
+    )) {
+      items.push(release);
+    }
+
+    console.log("───────────────────────────────────────────────");
+
+    items.forEach((item, index) => {
+      const categoryLabel = item.category ? `[${item.category}] ` : "";
+      console.log(
+        `${index + 1}. ${categoryLabel}${item.title} | ${item.size} | 🌱 ${item.seeds} | ${item.addedAt}`,
+      );
+      console.log(`    ${item.url}`);
+    });
+
+    console.log(`✅ Собрано: ${items.length} раздач за ${options.days} дн.`);
+    return 0;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(`❌ ${message}`);
+    return 1;
+  }
+}
+```
+
+## File: src/domain/index.ts
+```typescript
+export type { ReleaseItem } from "./release.js";
+export type {
+  RateLimitConfig,
+  TrackerConfig,
+  TrackerSelectors,
+} from "./tracker-config.js";
+export type { Preferences } from "./preferences.js";
+export type { FilterVerdict } from "./filter-verdict.js";
+export type {
+  ScrapeState,
+  TrackerRunStatus,
+  TrackerScrapeState,
+} from "./scrape-state.js";
+
+export type {
+  ScrapePageProgress,
+  ScrapeOptions,
+  TrackerAdapter,
+} from "./ports/tracker-adapter.js";
+export type { FilterService } from "./ports/filter-service.js";
+export type { StateStore } from "./ports/state-store.js";
+export type { ReportBuilder } from "./ports/report-builder.js";
+export type {
+  ProgressReporter,
+  RunSummary,
+} from "./ports/progress-reporter.js";
+export type { Clock, MoscowDateContext } from "./ports/clock.js";
+```
+
+## File: src/domain/preferences.ts
+```typescript
+/**
+ * Глобальные предпочтения для фильтрации.
+ * Используется для настройки порогов и категорий.
+ */
+export interface Preferences {
+  /** Порог уверенности для включения релиза (0..1) */
+  threshold: number;
+  /** Интересующие категории */
+  categories: string[];
+  /** Ключевые слова для поиска */
+  keywords: string[];
+  /** NSFW-категории */
+  nsfwCategories: string[];
+  /** Модель для NSFW-контента (null — использовать модель трекера) */
+  nsfwModel?: string | null;
+}
+```
+
 ## File: src/domain/scrape-state.ts
 ```typescript
 import { type FilterVerdict } from "./filter-verdict.js";
-import { type ReleaseItem } from "./models.js";
+import { type ReleaseItem } from "./release.js";
 
 export type TrackerRunStatus =
   | "pending"
@@ -310,6 +356,15 @@ export interface ScrapeState {
 
 ## File: src/domain/tracker-config.ts
 ```typescript
+export interface RateLimitConfig {
+  /** Задержка между страницами списка раздач (мс) */
+  pageDelayMs: number;
+  /** Задержка между трекерами (мс) */
+  trackerDelayMs: number;
+  /** Задержка холодного старта трекера (мс) */
+  coldStartDelayMs: number;
+}
+
 export interface TrackerSelectors {
   /** Таблица с раздачами */
   table: string;
@@ -317,13 +372,17 @@ export interface TrackerSelectors {
   titleLink: string;
   /** Ссылка на категорию */
   categoryLink: string;
-  /** Номер колонки размера */
+  /** Номер колонки размера (1-based) */
   sizeColumn: number;
-  /** Номер колонки сидов */
+  /** Номер колонки сидов (1-based) */
   seedsColumn: number;
-  /** Номер колонки даты добавления */
+  /** Номер колонки даты добавления (1-based) */
   addedColumn: number;
-  /** Селектор следующей страницы */
+  /**
+   * Контейнер пагинации.
+   * Семантика: не «прямая ссылка на следующую», а контейнер,
+   * внутри которого адаптер ищет next-ссылку (см. шаг 4).
+   */
   nextPage: string;
 }
 
@@ -350,10 +409,10 @@ export interface TrackerConfig {
   listUrl: string;
   /** Селекторы таблицы и колонок */
   selectors: TrackerSelectors;
-  /** Задержка между запросами (мс) */
-  rateLimitMs: number;
+  /** Настройки rate limit */
+  rateLimit: RateLimitConfig;
   /** Имя модели LLM для фильтрации */
-  model: string;
+  model?: string | null;
   /** Максимальное количество страниц для безопасности */
   maxPagesSafety: number;
 }
@@ -365,10 +424,11 @@ import { createHash } from "node:crypto";
 import type { Page } from "playwright";
 import type {
   ReleaseItem,
+  ScrapeOptions,
   ScrapePageProgress,
   TrackerAdapter,
 } from "../../domain/index.js";
-import type { TrackerConfig } from "../../domain/models.js";
+import type { TrackerConfig } from "../../domain/tracker-config.js";
 import {
   openPersistentContext,
   type BrowserChannel,
@@ -398,11 +458,14 @@ interface RawRow {
   rawAdded: string;
 }
 
+interface RawPage {
+  rows: RawRow[];
+  nextHref: string | null;
+}
+
 function parseSeeds(text: string): number {
   const digits = text.replace(/[^\d]/g, "");
-  if (digits === "") {
-    return 0;
-  }
+  if (digits === "") return 0;
   const value = Number.parseInt(digits, 10);
   return Number.isNaN(value) ? 0 : value;
 }
@@ -421,6 +484,113 @@ async function hasLoginMarker(page: Page): Promise<boolean> {
   return (await loginLocator.count()) > 0;
 }
 
+async function waitForListReady(
+  page: Page,
+  config: TrackerConfig,
+): Promise<void> {
+  if (config.authRequired) {
+    if (await hasLoginMarker(page)) {
+      throw new AuthRequiredError(config.id);
+    }
+    try {
+      await page.waitForSelector(config.selectors.table, { timeout: 5_000 });
+    } catch {
+      throw new AuthRequiredError(config.id);
+    }
+  } else {
+    await page.waitForSelector(config.selectors.table, { timeout: 15_000 });
+  }
+}
+
+async function extractPage(
+  page: Page,
+  config: TrackerConfig,
+): Promise<RawPage> {
+  return page.evaluate(
+    ({ selectors }): RawPage => {
+      // Ссылка «След.»/«Вперёд»/«→» в контейнере пагинации
+      const nextRe = /^\s*(след|вперёд|next|›|»|→|>)/i;
+
+      const table = document.querySelector(selectors.table);
+      if (!table) {
+        return { rows: [], nextHref: null };
+      }
+
+      const rows = Array.from(table.querySelectorAll("tbody tr"));
+      const sizeIdx = selectors.sizeColumn - 1;
+      const seedsIdx = selectors.seedsColumn - 1;
+      const addedIdx = selectors.addedColumn - 1;
+
+      const extracted: RawRow[] = [];
+      for (const row of rows) {
+        const titleEl = row.querySelector<HTMLAnchorElement>(
+          selectors.titleLink,
+        );
+        if (!titleEl) continue;
+
+        const href = titleEl.getAttribute("href")?.trim() ?? "";
+        const title = titleEl.textContent?.replace(/\s+/g, " ").trim() ?? "";
+        if (!href || !title) continue;
+
+        const categoryEl = selectors.categoryLink
+          ? row.querySelector(selectors.categoryLink)
+          : null;
+        const category =
+          categoryEl?.textContent?.replace(/\s+/g, " ").trim() ?? "";
+
+        const cells = Array.from(row.querySelectorAll("td"));
+
+        // size: ячейка вида "<u>1425013680</u> 1.33 GB" → вытаскиваем "1.33 GB"
+        const sizeCell = sizeIdx >= 0 ? cells[sizeIdx] : undefined;
+        const sizeRaw =
+          sizeCell?.textContent?.replace(/\s+/g, " ").trim() ?? "";
+        const sizeMatch = sizeRaw.match(/(\d+(?:[.,]\d+)?\s*[KMGTP]?i?B)/i);
+        const size = sizeMatch
+          ? sizeMatch[1].replace(",", ".").trim()
+          : sizeRaw;
+
+        const seedsText =
+          seedsIdx >= 0
+            ? (cells[seedsIdx]?.textContent?.replace(/\s+/g, " ").trim() ?? "")
+            : "";
+
+        // added: primary — Unix-секунды из <u>, fallback — весь текст ячейки
+        const addedCell = addedIdx >= 0 ? cells[addedIdx] : undefined;
+        let rawAdded = "";
+        if (addedCell) {
+          const u = addedCell.querySelector("u");
+          const uText = u?.textContent?.trim() ?? "";
+          if (/^\d{9,11}$/.test(uText)) {
+            rawAdded = uText;
+          } else {
+            rawAdded = addedCell.textContent?.replace(/\s+/g, " ").trim() ?? "";
+          }
+        }
+
+        extracted.push({ title, href, category, size, seedsText, rawAdded });
+      }
+
+      // Пагинация: ищем в контейнере nextPage <a> с текстом «След.»
+      let nextHref: string | null = null;
+      if (selectors.nextPage) {
+        const container = document.querySelector(selectors.nextPage);
+        if (container) {
+          const links = Array.from(container.querySelectorAll("a"));
+          const nextLink = links.find((a) =>
+            nextRe.test((a.textContent ?? "").trim()),
+          );
+          if (nextLink) {
+            nextHref = nextLink.getAttribute("href")?.trim() || null;
+          }
+        }
+      }
+
+      return { rows: extracted, nextHref };
+    },
+    { selectors: config.selectors },
+  );
+}
+
 export class PlaywrightTrackerAdapter implements TrackerAdapter {
   private readonly headless: boolean;
   private readonly channel: BrowserChannel;
@@ -432,8 +602,9 @@ export class PlaywrightTrackerAdapter implements TrackerAdapter {
 
   async *scrape(
     config: TrackerConfig,
-    _sinceISO: string,
+    sinceISO: string,
     onProgress: (progress: ScrapePageProgress) => void,
+    options: ScrapeOptions = {},
   ): AsyncIterable<ReleaseItem> {
     const context = await openPersistentContext(
       config.profileDir,
@@ -443,112 +614,105 @@ export class PlaywrightTrackerAdapter implements TrackerAdapter {
 
     try {
       const page = context.pages()[0] ?? (await context.newPage());
-      await page.goto(config.listUrl, { waitUntil: "domcontentloaded" });
 
-      if (config.authRequired) {
-        if (await hasLoginMarker(page)) {
-          throw new AuthRequiredError(config.id);
-        }
-        try {
-          await page.waitForSelector(config.selectors.table, {
-            timeout: 5_000,
-          });
-        } catch {
-          throw new AuthRequiredError(config.id);
-        }
-      } else {
-        await page.waitForSelector(config.selectors.table, { timeout: 15_000 });
+      const sinceMs = Date.parse(sinceISO);
+      if (Number.isNaN(sinceMs)) {
+        throw new Error(`invalid sinceISO: ${sinceISO}`);
       }
 
-      const rawRows = await page.evaluate(
-        ({ selectors }): RawRow[] => {
-          const table = document.querySelector(selectors.table);
-          if (!table) {
-            return [];
-          }
+      // maxPages: жёсткий предел поверх maxPagesSafety
+      const safetyMax =
+        options.maxPages !== undefined
+          ? Math.min(options.maxPages, config.maxPagesSafety)
+          : config.maxPagesSafety;
 
-          const rows = Array.from(table.querySelectorAll("tbody tr"));
-          const sizeIdx = selectors.sizeColumn - 1;
-          const seedsIdx = selectors.seedsColumn - 1;
-          const addedIdx = selectors.addedColumn - 1;
+      let hitSafetyLimit = false;
+      let sawOlder = false;
+      let finalNextHref: string | null = null;
 
-          const extracted: RawRow[] = [];
-          for (const row of rows) {
-            const titleEl = row.querySelector<HTMLAnchorElement>(
-              selectors.titleLink,
+      let nextUrl: string | null = config.listUrl;
+      let pageNo = 0;
+      let total = 0;
+
+      while (nextUrl !== null) {
+        if (pageNo >= safetyMax) {
+          hitSafetyLimit = true;
+          break;
+        }
+
+        // Rate limit между страницами (первый goto — без паузы)
+        if (pageNo > 0) {
+          await page.waitForTimeout(config.rateLimit.pageDelayMs);
+        }
+
+        await page.goto(nextUrl, { waitUntil: "domcontentloaded" });
+        await waitForListReady(page, config);
+
+        pageNo += 1;
+
+        const { rows, nextHref } = await extractPage(page, config);
+        const pageUrl = page.url();
+        finalNextHref = nextHref;
+
+        if (rows.length === 0) {
+          if (pageNo === 1) {
+            onProgress({ page: 1, found: 0, total: 0 });
+            throw new Error(
+              `tracker ${config.id}: страница 1 пуста — проверьте селекторы`,
             );
-            if (!titleEl) {
-              continue;
-            }
-
-            const href = titleEl.getAttribute("href")?.trim() ?? "";
-            const title =
-              titleEl.textContent?.replace(/\s+/g, " ").trim() ?? "";
-            if (!href || !title) {
-              continue;
-            }
-
-            const categoryEl = selectors.categoryLink
-              ? row.querySelector(selectors.categoryLink)
-              : null;
-            const category =
-              categoryEl?.textContent?.replace(/\s+/g, " ").trim() ?? "";
-
-            const cells = Array.from(row.querySelectorAll("td"));
-            const size =
-              sizeIdx >= 0
-                ? (cells[sizeIdx]?.textContent?.replace(/\s+/g, " ").trim() ??
-                  "")
-                : "";
-            const seedsText =
-              seedsIdx >= 0
-                ? (cells[seedsIdx]?.textContent?.replace(/\s+/g, " ").trim() ??
-                  "")
-                : "";
-            const rawAdded =
-              addedIdx >= 0
-                ? (cells[addedIdx]?.textContent?.replace(/\s+/g, " ").trim() ??
-                  "")
-                : "";
-
-            extracted.push({
-              title,
-              href,
-              category,
-              size,
-              seedsText,
-              rawAdded,
-            });
           }
+          onProgress({ page: pageNo, found: 0, total });
+          console.warn(
+            `⚠️ ${config.id}: страница ${pageNo} пуста, останавливаем пагинацию`,
+          );
+          break;
+        }
 
-          return extracted;
-        },
-        { selectors: config.selectors },
-      );
+        const releases: ReleaseItem[] = rows.map((row) => {
+          // Резолвим относительно page.url() — чтобы /forum/ сохранился
+          const absoluteUrl = new URL(row.href, pageUrl).toString();
+          return {
+            id: buildReleaseId(config.id, absoluteUrl),
+            trackerId: config.id,
+            category: row.category,
+            title: row.title,
+            url: absoluteUrl,
+            size: row.size,
+            seeds: parseSeeds(row.seedsText),
+            addedAt: parseMoscowDate(row.rawAdded),
+            rawAdded: row.rawAdded,
+          };
+        });
 
-      const releases: ReleaseItem[] = rawRows.map((row) => {
-        const absoluteUrl = new URL(row.href, config.baseUrl).toString();
-        return {
-          id: buildReleaseId(config.id, absoluteUrl),
-          trackerId: config.id,
-          category: row.category,
-          title: row.title,
-          url: absoluteUrl,
-          size: row.size,
-          seeds: parseSeeds(row.seedsText),
-          addedAt: parseMoscowDate(row.rawAdded),
-          rawAdded: row.rawAdded,
-        };
-      });
+        // Стоп-правило: на этой странице встретилась раздача старше since?
+        for (const r of releases) {
+          if (Date.parse(r.addedAt) < sinceMs) {
+            sawOlder = true;
+            break;
+          }
+        }
 
-      onProgress({
-        page: 1,
-        found: releases.length,
-        total: releases.length,
-      });
+        total += releases.length;
+        onProgress({ page: pageNo, found: releases.length, total });
 
-      for (const release of releases) {
-        yield release;
+        for (const r of releases) {
+          yield r;
+        }
+
+        // Пограничная страница — все строки включили, дальше не идём
+        if (sawOlder) break;
+
+        nextUrl = nextHref ? new URL(nextHref, pageUrl).toString() : null;
+      }
+
+      if (hitSafetyLimit) {
+        console.warn(
+          `⚠️ ${config.id}: достигнут предел страниц (${safetyMax}), пагинация остановлена`,
+        );
+      } else if (!sawOlder && pageNo === 1 && total > 0 && !finalNextHref) {
+        console.warn(
+          `⚠️ ${config.id}: пагинация не найдена после страницы 1 — проверьте селектор nextPage`,
+        );
       }
     } finally {
       await context.close();
@@ -581,7 +745,7 @@ export class PlaywrightTrackerAdapter implements TrackerAdapter {
       "titleLink": "a.genmed, a.topictitle",
       "categoryLink": "a.gen",
       "sizeColumn": 5,
-      "seedsColumn": 7,
+      "seedsColumn": 6,
       "addedColumn": 9,
       "nextPage": "table.forumline.tablesorter + table td:last-child span.nav"
     }
@@ -878,7 +1042,7 @@ export class PlaywrightTrackerAdapter implements TrackerAdapter {
 ## File: src/domain/ports/tracker-adapter.ts
 ```typescript
 import type { ReleaseItem } from "../release.js";
-import type { TrackerConfig } from "../models.js";
+import type { TrackerConfig } from "../tracker-config.js";
 
 export type ScrapePageProgress = {
   page: number;
@@ -886,101 +1050,18 @@ export type ScrapePageProgress = {
   total: number;
 };
 
+export interface ScrapeOptions {
+  /** Жёсткий предел числа страниц (поверх maxPagesSafety) */
+  maxPages?: number;
+}
+
 export interface TrackerAdapter {
   scrape(
     config: TrackerConfig,
     sinceISO: string,
     onProgress: (progress: ScrapePageProgress) => void,
+    options?: ScrapeOptions,
   ): AsyncIterable<ReleaseItem>;
-}
-```
-
-## File: src/domain/preferences.ts
-```typescript
-/**
- * Глобальные предпочтения для фильтрации.
- * Используется для настройки порогов и категорий.
- */
-export interface Preferences {
-  /** Порог уверенности для включения релиза (0..1) */
-  threshold: number;
-  /** Интересующие категории */
-  categories: string[];
-  /** Ключевые слова для поиска */
-  keywords: string[];
-  /** NSFW-категории */
-  nsfwCategories: string[];
-  /** Модель для NSFW-контента (null — использовать модель трекера) */
-  nsfwModel?: string | null;
-}
-```
-
-## File: src/domain/models.ts
-```typescript
-export interface RateLimitConfig {
-  pageDelayMs: number; // 5000
-  trackerDelayMs: number; // 30000
-  coldStartDelayMs: number; // 60000
-}
-
-export interface TrackerSelectors {
-  table: string;
-  titleLink: string; // a.genmed, a.topictitle
-  categoryLink: string; // a.gen  (это КАТЕГОРИЯ, не автор)
-  sizeColumn: number; // 1-based, 5 для nnmclub
-  seedsColumn: number; // 1-based, 7
-  addedColumn: number; // 1-based, 9
-  nextPage: string;
-}
-
-export interface TrackerConfig {
-  id: string;
-  name: string;
-  baseUrl: string;
-  listUrl: string;
-  profileDir: string;
-  enabled: boolean;
-  nsfw: boolean;
-  authRequired: boolean;
-  rateLimit: RateLimitConfig; // ← оставляем объект, не rateLimitMs
-  model?: string | null; // обязателен при enabled: true — проверяет zod
-  maxPagesSafety: number;
-  selectors: TrackerSelectors;
-}
-
-export interface ReleaseItem {
-  id: string; // hash(trackerId + "|" + url), hex, 16 символов
-  trackerId: string;
-  category: string;
-  title: string;
-  url: string; // абсолютный
-  size: string; // "1.5 GB", НЕ number
-  seeds: number;
-  publishedAt: string; // ISO 8601 UTC
-  rawAdded: string; // "13-12-2026 16:43", как есть с трекера
-}
-
-export interface FilterDecision {
-  release: ReleaseItem; // пока оставляем вложенным — упрощает отчёт; вынесем при необходимости
-  matched: boolean;
-  confidence: number; // 0..1
-  explanation: string; // 1–2 предложения по-русски
-  error: string | null; // null — модель отработала; строка — сбой LLM/JSON
-}
-
-export interface TrackerRunState {
-  status: "pending" | "in_progress" | "done" | "error" | "skipped";
-  lastPage: number;
-  releases: ReleaseItem[];
-  decisions: FilterDecision[];
-  error: string | null;
-}
-
-export interface ScrapeState {
-  runId: string; // ISO timestamp старта
-  startedAt: string; // ISO UTC
-  days: number;
-  perTracker: Record<string, TrackerRunState>;
 }
 ```
 

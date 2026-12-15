@@ -60,6 +60,8 @@ export const TrackerConfigSchema = z
       .nullable()
       .optional(),
     maxPagesSafety: z.number().int().min(1, "expected positive integer"),
+    /** Запускать ли браузер в headless для этого трекера. По умолчанию true. */
+    headless: z.boolean().optional(),
     selectors: TrackerSelectorsSchema,
   })
   .superRefine((tracker, ctx) => {

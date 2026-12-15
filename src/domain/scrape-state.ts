@@ -11,8 +11,10 @@ export type TrackerRunStatus =
 export interface TrackerScrapeState {
   /** Статус обработки трекера */
   status: TrackerRunStatus;
-  /** Номер последней обработанной страницы */
+  /** Номер последней полностью обработанной страницы */
   lastPage: number;
+  /** URL следующей страницы для resume (null — пагинация завершена) */
+  nextPageUrl: string | null;
   /** Список найденных релизов */
   releases: ReleaseItem[];
   /** Результаты фильтрации */
@@ -20,6 +22,7 @@ export interface TrackerScrapeState {
   /** Ошибка обработки (если есть) */
   error: string | null;
 }
+
 /**
  * Состояние полного запуска скрапинга.
  * Используется для сохранения прогресса и отладки.

@@ -10,6 +10,19 @@ export type ScrapePageProgress = {
 export interface ScrapeOptions {
   /** Жёсткий предел числа страниц (поверх maxPagesSafety) */
   maxPages?: number;
+  /** URL первой страницы (для resume). По умолчанию — config.listUrl. */
+  startUrl?: string;
+  /** Номер первой обрабатываемой страницы (для resume). По умолчанию 1. */
+  startPage?: number;
+  /**
+   * Колбэк после завершения страницы (до yield релизов этой страницы).
+   * Используется для персистентности state. Если не задан — state не пишется.
+   */
+  onPageComplete?: (
+    page: number,
+    releases: ReleaseItem[],
+    nextPageUrl: string | null,
+  ) => Promise<void>;
 }
 
 export interface TrackerAdapter {

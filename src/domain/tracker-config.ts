@@ -55,6 +55,8 @@ export interface TrackerConfig {
   rateLimit: RateLimitConfig;
   /** Имя модели LLM для фильтрации */
   model?: string | null;
+  /** Запускать ли браузер в headless для этого трекера. По умолчанию true. */
+  headless?: boolean;
   /** Максимальное количество страниц для безопасности */
   maxPagesSafety: number;
 }

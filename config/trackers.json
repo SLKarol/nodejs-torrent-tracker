@@ -8,6 +8,7 @@
     "enabled": true,
     "nsfw": false,
     "authRequired": false,
+    "headless": false,
     "rateLimit": {
       "pageDelayMs": 5000,
       "trackerDelayMs": 30000,

@@ -8,7 +8,6 @@ import {
   loadTrackersConfig,
 } from "./infrastructure/config/load-config.js";
 
-// Тонкая CLI-точка входа без бизнес-логики
 async function main(): Promise<void> {
   const command = process.argv[2];
 
@@ -36,8 +35,7 @@ async function main(): Promise<void> {
     return;
   }
 
-  await runFullCycle(process.argv.slice(2));
-  process.exitCode = 0;
+  process.exitCode = await runFullCycle(process.argv.slice(2));
 }
 
 void main();

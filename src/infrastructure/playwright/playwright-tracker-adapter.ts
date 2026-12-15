@@ -23,7 +23,8 @@ export class AuthRequiredError extends Error {
 }
 
 export interface PlaywrightTrackerAdapterOptions {
-  headless?: boolean;
+  /** Override: true/false — принудительно; null — брать из TrackerConfig.headless */
+  headless?: boolean | null;
   channel?: BrowserChannel;
 }
 
@@ -170,11 +171,11 @@ async function extractPage(
 }
 
 export class PlaywrightTrackerAdapter implements TrackerAdapter {
-  private readonly headless: boolean;
+  private readonly headlessOverride: boolean | null;
   private readonly channel: BrowserChannel;
 
   constructor(options: PlaywrightTrackerAdapterOptions = {}) {
-    this.headless = options.headless ?? true;
+    this.headlessOverride = options.headless ?? null;
     this.channel = options.channel ?? "chrome";
   }
 
@@ -184,9 +185,11 @@ export class PlaywrightTrackerAdapter implements TrackerAdapter {
     onProgress: (progress: ScrapePageProgress) => void,
     options: ScrapeOptions = {},
   ): AsyncIterable<ReleaseItem> {
+    const headless = this.headlessOverride ?? config.headless ?? true;
+
     const context = await openPersistentContext(
       config.profileDir,
-      this.headless,
+      headless,
       this.channel,
     );
 
@@ -208,8 +211,9 @@ export class PlaywrightTrackerAdapter implements TrackerAdapter {
       let sawOlder = false;
       let finalNextHref: string | null = null;
 
-      let nextUrl: string | null = config.listUrl;
-      let pageNo = 0;
+      // Resume: стартуем с переданного URL и номера страницы
+      let nextUrl: string | null = options.startUrl ?? config.listUrl;
+      let pageNo = (options.startPage ?? 1) - 1; // дальше pageNo += 1 → startPage
       let total = 0;
 
       while (nextUrl !== null) {
@@ -219,7 +223,7 @@ export class PlaywrightTrackerAdapter implements TrackerAdapter {
         }
 
         // Rate limit между страницами (первый goto — без паузы)
-        if (pageNo > 0) {
+        if (pageNo > (options.startPage ?? 1) - 1) {
           await page.waitForTimeout(config.rateLimit.pageDelayMs);
         }
 
@@ -243,11 +247,14 @@ export class PlaywrightTrackerAdapter implements TrackerAdapter {
           console.warn(
             `⚠️ ${config.id}: страница ${pageNo} пуста, останавливаем пагинацию`,
           );
+          // Сообщаем state, что дальше идти некуда
+          if (options.onPageComplete) {
+            await options.onPageComplete(pageNo, [], null);
+          }
           break;
         }
 
         const releases: ReleaseItem[] = rows.map((row) => {
-          // Резолвим относительно page.url() — чтобы /forum/ сохранился
           const absoluteUrl = new URL(row.href, pageUrl).toString();
           return {
             id: buildReleaseId(config.id, absoluteUrl),
@@ -273,6 +280,15 @@ export class PlaywrightTrackerAdapter implements TrackerAdapter {
         total += releases.length;
         onProgress({ page: pageNo, found: releases.length, total });
 
+        // Куда идти дальше (для state и для следующей итерации)
+        const resolvedNextUrl: string | null =
+          sawOlder || !nextHref ? null : new URL(nextHref, pageUrl).toString();
+
+        // Персистентность: страница полностью обработана → отдаём наружу
+        if (options.onPageComplete) {
+          await options.onPageComplete(pageNo, releases, resolvedNextUrl);
+        }
+
         for (const r of releases) {
           yield r;
         }
@@ -280,14 +296,20 @@ export class PlaywrightTrackerAdapter implements TrackerAdapter {
         // Пограничная страница — все строки включили, дальше не идём
         if (sawOlder) break;
 
-        nextUrl = nextHref ? new URL(nextHref, pageUrl).toString() : null;
+        nextUrl = resolvedNextUrl;
       }
 
       if (hitSafetyLimit) {
         console.warn(
           `⚠️ ${config.id}: достигнут предел страниц (${safetyMax}), пагинация остановлена`,
         );
-      } else if (!sawOlder && pageNo === 1 && total > 0 && !finalNextHref) {
+      } else if (
+        !sawOlder &&
+        pageNo === 1 &&
+        total > 0 &&
+        !finalNextHref &&
+        (options.startPage ?? 1) === 1
+      ) {
         console.warn(
           `⚠️ ${config.id}: пагинация не найдена после страницы 1 — проверьте селектор nextPage`,
         );

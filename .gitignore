@@ -22,3 +22,6 @@ coverage/
 
 playwright-profile/
 user-data/
+
+# Шаг 5: состояние между запусками
+state/
