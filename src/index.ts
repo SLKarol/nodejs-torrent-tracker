@@ -1,4 +1,4 @@
-import { runFullCycle } from "./application/run-full-cycle.js";
+import { runFullCycle } from "./application/use-cases/run-full-cycle.js";
 import { configCheck } from "./application/use-cases/config-check.js";
 import { scrape } from "./application/use-cases/scrape.js";
 import { printTree } from "./cli/print-tree.js";

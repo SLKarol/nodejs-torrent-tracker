@@ -57,7 +57,7 @@ export async function runFullCycle(args: string[]): Promise<number> {
       return 1;
     }
 
-    // ── State ────────────────────────────────────────────────────
+    // ── State: новый run или resume ─────────────────────────────
     let state: ScrapeState;
     if (options.resume) {
       const latestId = await stateStore.latest();
@@ -91,7 +91,7 @@ export async function runFullCycle(args: string[]): Promise<number> {
       await stateStore.save(state);
     }
 
-    // ── SIGINT ───────────────────────────────────────────────────
+    // ── SIGINT: короткое сообщение; state уже на диске ──────────
     const onSigint = (): void => {
       console.log(
         `\n🛑 interrupted. State сохранён на каждой странице. Resume: npm start -- --days=${state.days} --resume`,
@@ -100,8 +100,9 @@ export async function runFullCycle(args: string[]): Promise<number> {
     };
     process.once("SIGINT", onSigint);
 
+    // headless: --headed явно форсит false; иначе null → уважаем config.headless (или true по умолчанию)
     const adapter = new PlaywrightTrackerAdapter({
-      headless: !options.headed,
+      headless: options.headed ? false : null,
     });
 
     let errors = 0;
@@ -126,6 +127,16 @@ export async function runFullCycle(args: string[]): Promise<number> {
             console.log(
               `▶️  resume tracker ${tracker.id} from page ${resumeFromPage}`,
             );
+          } else if (tState.status === "in_progress") {
+            // Пагинация завершилась (nextPageUrl === null), но процесс умер
+            // до финального "done". Не перекачиваем страницы — помечаем done.
+            tState.status = "done";
+            tState.nextPageUrl = null;
+            await stateStore.save(state);
+            console.log(
+              `⏭️  skip tracker ${tracker.id} (done, ${tState.releases.length} releases)`,
+            );
+            continue;
           } else if (tState.status === "error") {
             console.log(
               `🔁 retry tracker ${tracker.id} from page 1 (previous error: ${tState.error})`,
